@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Client Touchpoints</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, plain, practical: an agent's follow-up desk
+   IDEA: a stack of addressed greeting cards waiting to go out
+   PICTURE: the live "due now" list of cards, each ready to send
+   COLOUR and TYPE: white ground, deep green lead, amber accent; Source Serif 4 titles, Inter body
+   LAYOUT: title + loader, due cards, 12-month calendar, message templates, settings */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1714);--ink:light-dark(#18211d,#e8efeb);--mut:light-dark(#4f5c56,#a9b8b1);--line:light-dark(#dfe5e2,#26342e);--card:light-dark(#f4f7f5,#16221d);--lead:light-dark(#1f4d3f,#7cc4a9);--leadink:light-dark(#ffffff,#0f1714);--acc:light-dark(#a85a17,#e9a35d);--ok:light-dark(#2f6b4f,#8fd3b1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1,h2{font-family:'Source Serif 4',Georgia,serif;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:28px;margin-bottom:6px}
+.top{background:var(--lead);color:var(--leadink)}
+.top p{margin:8px 0 0;max-width:640px;opacity:.92}
+.load{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:22px}
+.drop{border:2px dashed currentColor;border-radius:14px;padding:14px 18px;flex:1 1 320px;opacity:.95}
+.drop.on{background:rgba(255,255,255,.12)}
+label.file{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--leadink);color:var(--lead);font-weight:700;cursor:pointer}
+label.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.status{font-size:15px;margin-top:10px;min-height:1.5em}
+.muted{color:var(--mut);font-size:15px}
+button,.btn{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--lead);background:transparent;color:var(--lead);cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.btn.fill,button.fill{background:var(--lead);color:var(--leadink)}
+button:focus-visible,.btn:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.group{margin-top:26px}
+.ghead{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--line);padding-bottom:8px}
+.ghead h3{margin:0;font-size:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.card{background:var(--card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card.sent{opacity:.6}
+.card h4{margin:0;font-size:18px}
+.tag{font-size:13px;font-weight:600;color:var(--acc)}
+.msg{white-space:pre-line;font-size:15px;margin:0;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.contact{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.empty{background:var(--card);border-radius:14px;padding:22px;margin-top:18px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.d{white-space:nowrap}
+.done{color:var(--ok);font-weight:600}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px;margin-top:14px}
+.tpl{background:var(--card);border-radius:14px;padding:16px}
+.tpl h3{margin:0 0 8px;font-size:17px}
+.tpl label,.set label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:10px 0 4px}
+textarea,input[type=text],input[type=tel],select{width:100%;font:16px Inter,system-ui,sans-serif;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:92px;resize:vertical}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:4px 18px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--lead)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <h1>Client touchpoints</h1>
+    <p>Birthday wishes, holiday greetings and quarterly check-ins for every client, written and ready to send by text or email.</p>
+    <div class="load">
+      <div class="drop" id="drop">
+        <label class="file">Load HealthSherpa export (.csv)<input type="file" id="file" accept=".csv,text/csv"></label>
+        <span style="margin-left:10px">or drop the file here</span>
+      </div>
+    </div>
+    <div class="status" id="status" role="status"></div>
+    <p style="font-size:14px">The file stays in this browser and is never uploaded. Only names, birthdays, phone numbers and emails are kept; Medicare numbers, medications and notes are dropped as it loads.</p>
+  </div>
+</header>
+
+<main>
+<section class="band"><div class="wrap">
+  <h2>Due now</h2>
+  <p class="muted" id="dueNote">Messages for the next 14 days, plus any from the past week not yet marked sent.</p>
+  <div id="due"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>The next 12 months</h2>
+  <div id="cal"></div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+  <h2>Your details</h2>
+  <div class="set">
+    <div><label for="agent">Your name (signs every message)</label><input type="text" id="agent" placeholder="e.g. Michael Smith"></div>
+    <div><label for="phone">Your phone</label><input type="tel" id="phone" placeholder="(609) 555-0100"></div>
+    <div><label for="win">Show messages due within</label><select id="win"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
+  </div>
+  <div class="set" id="occToggles" style="margin-top:8px"></div>
+  <div class="set">
+    <label class="chk"><input type="checkbox" id="stop"> Add "Reply STOP to opt out" to texts</label>
+    <label class="chk"><input type="checkbox" id="remember"> Remember the client list on this device</label>
+    <div class="chk"><button type="button" id="forget">Forget client list and sent history</button></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Message templates</h2>
+  <p class="muted">Edit any message. Fill-ins: {first} first name, {agent} your name, {phone} your phone, {year} the year. Changes save as you type.</p>
+  <div class="tpls" id="tpls"></div>
+</div></section>
+</main>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('tp_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('tp_'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('tp_'+k)}catch(e){}}};
+
+const OCC=[
+ {id:'bday',label:'Birthday wishes'},
+ {id:'thanks',label:'Thanksgiving'},
+ {id:'holiday',label:'Holiday season'},
+ {id:'newyear',label:'New Year'},
+ {id:'qtr',label:'Quarterly check-in'}];
+const DEF={
+ bday:{text:"Happy birthday, {first}! Wishing you a healthy and happy year ahead. – {agent}",subj:"Happy birthday, {first}!",email:"Hi {first},\n\nWishing you a very happy birthday! I hope your day is full of good company and good food.\n\nWarm regards,\n{agent}\n{phone}"},
+ thanks:{text:"Happy Thanksgiving, {first}! I'm grateful to have you as a client. Enjoy the day. – {agent}",subj:"Happy Thanksgiving from {agent}",email:"Hi {first},\n\nWishing you and your family a happy Thanksgiving. Thank you for trusting me with your Medicare coverage. It means a lot.\n\nWarm regards,\n{agent}\n{phone}"},
+ holiday:{text:"Happy holidays, {first}! Wishing you a peaceful season with the people you love. – {agent}",subj:"Happy holidays, {first}",email:"Hi {first},\n\nWishing you a warm and peaceful holiday season. Thank you for being a client this year.\n\nWarm regards,\n{agent}\n{phone}"},
+ newyear:{text:"Happy New Year, {first}! Wishing you all the best in {year}. – {agent}",subj:"Happy New Year, {first}!",email:"Hi {first},\n\nHappy New Year! Wishing you good health and happiness in {year}.\n\nIf your new plan year brings any questions about your cards, doctors or prescriptions, I'm just a call away at {phone}.\n\nWarm regards,\n{agent}"},
+ qtr:{text:"Hi {first}, it's {agent}. Just checking in. Any changes to your doctors, prescriptions or pharmacy lately? Call or text me anytime at {phone}.",subj:"Checking in, {first}",email:"Hi {first},\n\nI'm checking in to see how everything is going with your coverage. Have there been any changes to your doctors, prescriptions or pharmacy? Any trouble with a bill or a claim?\n\nIf anything has changed, or you just have a question, reply here or call me at {phone}. Happy to help.\n\nBest,\n{agent}"}};
+
+let tpl=store.get('tpl',{}); for(const o of OCC) tpl[o.id]={...DEF[o.id],...(tpl[o.id]||{})};
+let set=Object.assign({agent:'',phone:'',win:14,stop:false,remember:true,on:{}},store.get('set',{}));
+let sent=store.get('sent',{});
+let people=[],homes=[];
+
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fmt=d=>d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+const fmtPhone=p=>'('+p.slice(0,3)+') '+p.slice(3,6)+'-'+p.slice(6);
+const digits=s=>{let d=String(s||'').replace(/\D/g,'');if(d.length==11&&d[0]=='1')d=d.slice(1);return d.length==10?d:''};
+const fill=(t,v)=>t.replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null&&v[k]!==''?v[k]:(k=='agent'?'[your name]':k=='phone'?'[your phone]':m));
+const joinNames=a=>a.length<3?a.join(' and '):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+function parseCSV(t){const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==','){row.push(f);f=''}
+  else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+  else f+=c}
+ if(f||row.length){row.push(f);rows.push(row)}return rows}
+
+function fromCSV(text){
+ const r=parseCSV(text.replace(/^﻿/,''));if(!r.length)return null;
+ const h=r[0].map(x=>x.trim().toLowerCase()),ix=n=>h.indexOf(n);
+ if(['first_name','birth_date','phone','email'].some(n=>ix(n)<0))return null;
+ return r.slice(1).filter(x=>(x[ix('first_name')]||'').trim()).map(x=>({
+  first:x[ix('first_name')].trim(),last:(x[ix('last_name')]||'').trim(),dob:(x[ix('birth_date')]||'').trim(),
+  phone:digits(x[ix('phone')]),email:(x[ix('email')]||'').trim().toLowerCase()}))}
+
+function build(list){
+ people=list.map((p,i)=>{const m=p.dob.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return{...p,id:(p.first+p.last+p.dob).toLowerCase().replace(/\W/g,''),b:m?{m:+m[1],d:+m[2],y:+m[3]}:null}});
+ const par=people.map((_,i)=>i),find=i=>par[i]==i?i:(par[i]=find(par[i])),seen={};
+ people.forEach((p,i)=>{for(const k of [p.phone&&'p'+p.phone,p.email&&'e'+p.email])if(k){if(k in seen)par[find(i)]=find(seen[k]);else seen[k]=i}});
+ const g={};people.forEach((p,i)=>(g[find(i)]=g[find(i)]||[]).push(p));
+ homes=Object.values(g).map(ps=>({id:ps.map(p=>p.id).sort().join('+'),people:ps,phones:[...new Set(ps.map(p=>p.phone).filter(Boolean))],emails:[...new Set(ps.map(p=>p.email).filter(Boolean))]}));
+}
+
+function bdayIn(p,y){if(!p.b)return null;let d=p.b.d;if(p.b.m==2&&d==29&&new Date(y,1,29).getMonth()!=1)d=28;return new Date(y,p.b.m-1,d)}
+function thanksgiving(y){const d=new Date(y,10,1).getDay();return new Date(y,10,1+((4-d+7)%7)+21)}
+function holidays(y){return[{occ:'newyear',date:new Date(y,0,1)},{occ:'qtr',date:new Date(y,0,15)},{occ:'qtr',date:new Date(y,3,15)},{occ:'qtr',date:new Date(y,6,15)},{occ:'qtr',date:new Date(y,9,1)},{occ:'thanks',date:thanksgiving(y)},{occ:'holiday',date:new Date(y,11,20)}]}
+
+function events(){
+ const t=today(),start=addDays(t,-7),end=addDays(t,366),ev=[];
+ for(const y of [t.getFullYear(),t.getFullYear()+1]){
+  for(const p of people){const d=bdayIn(p,y);if(d)ev.push({occ:'bday',date:d,key:'bday|'+iso(d)+'|'+p.id,names:[p.first],full:p.first+' '+p.last,phones:p.phone?[p.phone]:[],emails:p.email?[p.email]:[],age:y-p.b.y})}
+  for(const h of holidays(y))for(const hh of homes)ev.push({occ:h.occ,date:h.date,key:h.occ+'|'+iso(h.date)+'|'+hh.id,names:hh.people.map(p=>p.first),full:joinNames(hh.people.map(p=>p.first+' '+p.last)),phones:hh.phones,emails:hh.emails});
+ }
+ return ev.filter(e=>e.date>=start&&e.date<=end&&set.on[e.occ]!==false).sort((a,b)=>a.date-b.date||a.full.localeCompare(b.full))}
+
+function msgs(e){const v={first:joinNames(e.names),agent:set.agent,phone:set.phone,year:e.date.getFullYear()},T=tpl[e.occ];
+ let text=fill(T.text,v);if(set.stop)text+='\nReply STOP to opt out.';
+ return{text,subj:fill(T.subj,v),email:fill(T.email,v)}}
+
+let current={};
+function render(){
+ if(!people.length){
+  $('#due').innerHTML='<div class="empty"><strong>Load your client export to begin.</strong><br><span class="muted">In HealthSherpa, export your Medicare clients as a CSV, then load it above. Birthdays, holidays and check-ins appear here automatically.</span></div>';
+  $('#cal').innerHTML='<p class="muted">The calendar fills in once a client list is loaded.</p>';return}
+ const ev=events(),t=today(),lim=addDays(t,+set.win);current={};
+ const due=ev.filter(e=>e.date<=lim&&(e.date>=t||!sent[e.key]));
+ $('#dueNote').textContent='Messages for the next '+set.win+' days, plus any from the past week not yet marked sent.';
+ const groups=[];for(const e of due){current[e.key]=e;const gk=e.occ=='bday'?'bday':e.occ+iso(e.date);let g=groups.find(x=>x.k==gk);if(!g)groups.push(g={k:gk,occ:e.occ,date:e.date,items:[]});g.items.push(e)}
+ groups.sort((a,b)=>a.date-b.date);
+ $('#due').innerHTML=groups.length?groups.map(g=>{const left=g.items.filter(e=>!sent[e.key]).length,label=OCC.find(o=>o.id==g.occ).label;
+  return '<div class="group"><div class="ghead"><h3>'+esc(g.occ=='bday'?'Birthdays':label+' · '+fmt(g.date))+'</h3><span class="muted">'+left+' of '+g.items.length+' still to send'+(left?' <button type="button" data-all="'+esc(g.k)+'" style="margin-left:8px">Mark all sent</button>':'')+'</span></div><div class="cards">'+g.items.map(card).join('')+'</div></div>'}).join('')
+  :'<div class="empty"><strong>Nothing due right now.</strong><br><span class="muted">The calendar below shows what comes up next.</span></div>';
+ const months={};for(const e of ev.filter(e=>e.date>=t)){const m=e.date.toLocaleDateString('en-US',{month:'long',year:'numeric'});(months[m]=months[m]||{})[e.occ+iso(e.date)]??=[];months[m][e.occ+iso(e.date)].push(e)}
+ $('#cal').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Occasion</th><th>Who</th><th>Sent</th></tr></thead><tbody>'+Object.entries(months).map(([m,gs])=>'<tr><td colspan="4" style="font-weight:700;padding-top:18px">'+esc(m)+'</td></tr>'+Object.values(gs).map(es=>{const e=es[0],n=es.filter(x=>sent[x.key]).length;
+  return '<tr><td class="d">'+esc(fmt(e.date))+'</td><td>'+esc(OCC.find(o=>o.id==e.occ).label)+'</td><td>'+esc(e.occ=='bday'?es.map(x=>x.full+' ('+x.age+')').join(', '):es.length+' households')+'</td><td>'+(n?'<span class="done">'+n+' of '+es.length+'</span>':'')+'</td></tr>'}).join('')).join('')+'</tbody></table></div>';
+}
+function card(e){const m=msgs(e),done=!!sent[e.key],k=esc(e.key);
+ const tag=e.occ=='bday'?fmt(e.date)+' · turns '+e.age+(e.age==65?' · new to Medicare':''):OCC.find(o=>o.id==e.occ).label;
+ const sms=e.phones.map(p=>'<a class="btn fill" href="sms:+1'+p+'?&body='+encodeURIComponent(m.text)+'">Text '+esc(fmtPhone(p))+'</a>').join('');
+ const mail=e.emails.map(a=>'<a class="btn" href="mailto:'+encodeURIComponent(a)+'?subject='+encodeURIComponent(m.subj)+'&body='+encodeURIComponent(m.email)+'">Email</a>').join('');
+ return '<article class="card'+(done?' sent':'')+'"><span class="tag">'+esc(tag)+'</span><h4>'+esc(e.full)+'</h4><p class="msg">'+esc(m.text)+'</p>'
+  +'<div class="contact">'+esc([...e.phones.map(fmtPhone),...e.emails].join(' · ')||'No phone or email on file')+'</div>'
+  +'<div class="acts">'+sms+(e.phones.length?'<button type="button" data-copy="text" data-k="'+k+'">Copy text</button>':'')+mail+(e.emails.length?'<button type="button" data-copy="email" data-k="'+k+'">Copy email</button>':'')
+  +'<button type="button" data-sent="'+k+'">'+(done?'Sent ✓ (undo)':'Mark sent')+'</button></div></article>'}
+
+function save(){store.set('set',set);store.set('sent',sent);store.set('tpl',tpl);if(set.remember&&people.length)store.set('people',people.map(({first,last,dob,phone,email})=>({first,last,dob,phone,email})));else store.del('people')}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){toast('Copy was blocked: select the text and copy it')}}
+
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.copy){const e=current[b.dataset.k],m=msgs(e);copy(b.dataset.copy=='text'?m.text:'To: '+e.emails.join(', ')+'\nSubject: '+m.subj+'\n\n'+m.email)}
+ else if(b.dataset.sent){const k=b.dataset.sent;if(sent[k])delete sent[k];else sent[k]=Date.now();save();render()}
+ else if(b.dataset.all){for(const e of Object.values(current)){const gk=e.occ=='bday'?'bday':e.occ+iso(e.date);if(gk==b.dataset.all)sent[e.key]=sent[e.key]||Date.now()}save();render();toast('Marked as sent')}
+});
+
+function loadText(text,name){const list=fromCSV(text);
+ if(!list){$('#status').textContent='That file doesn’t look like a HealthSherpa client export (it needs first_name, birth_date, phone and email columns).';return}
+ build(list);save();
+ const noE=people.filter(p=>!p.email).length,noP=people.filter(p=>!p.phone).length,noB=people.filter(p=>!p.b).length,shared=homes.filter(h=>h.people.length>1).length;
+ $('#status').textContent=people.length+' clients loaded'+(name?' from '+name:'')+'. '+[noE&&noE+' have no email (text only)',noP&&noP+' have no valid phone',noB&&noB+' have no birthday on file',shared&&shared+' couples share a phone or email and get one joint holiday message'].filter(Boolean).join('; ')+'.';
+ render()}
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(t=>loadText(t,f.name))});
+const drop=$('#drop');
+['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)f.text().then(t=>loadText(t,f.name))});
+
+$('#agent').value=set.agent;$('#phone').value=set.phone;$('#win').value=String(set.win);$('#stop').checked=set.stop;$('#remember').checked=set.remember;
+$('#agent').addEventListener('input',e=>{set.agent=e.target.value.trim();save();render()});
+$('#phone').addEventListener('input',e=>{set.phone=e.target.value.trim();save();render()});
+$('#win').addEventListener('change',e=>{set.win=+e.target.value;save();render()});
+$('#stop').addEventListener('change',e=>{set.stop=e.target.checked;save();render()});
+$('#remember').addEventListener('change',e=>{set.remember=e.target.checked;save()});
+$('#forget').addEventListener('click',()=>{store.del('people');store.del('sent');sent={};people=[];homes=[];$('#status').textContent='Client list and sent history cleared from this device.';render()});
+$('#occToggles').innerHTML=OCC.map(o=>'<label class="chk"><input type="checkbox" data-occ="'+o.id+'"'+(set.on[o.id]!==false?' checked':'')+'> '+esc(o.label)+'</label>').join('');
+$('#occToggles').addEventListener('change',e=>{const c=e.target.closest('[data-occ]');if(c){set.on[c.dataset.occ]=c.checked;save();render()}});
+
+$('#tpls').innerHTML=OCC.map(o=>'<div class="tpl"><h3>'+esc(o.label)+'</h3><label for="t_'+o.id+'_text">Text message</label><textarea id="t_'+o.id+'_text" data-t="'+o.id+'" data-f="text"></textarea><label for="t_'+o.id+'_subj">Email subject</label><input type="text" id="t_'+o.id+'_subj" data-t="'+o.id+'" data-f="subj"><label for="t_'+o.id+'_email">Email message</label><textarea id="t_'+o.id+'_email" data-t="'+o.id+'" data-f="email" style="min-height:150px"></textarea><div style="margin-top:10px"><button type="button" data-reset="'+o.id+'">Reset to original</button></div></div>').join('');
+const fillTpl=()=>document.querySelectorAll('[data-t]').forEach(el=>el.value=tpl[el.dataset.t][el.dataset.f]);fillTpl();
+$('#tpls').addEventListener('input',e=>{const el=e.target.closest('[data-t]');if(el){tpl[el.dataset.t][el.dataset.f]=el.value;save();render()}});
+$('#tpls').addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(b){tpl[b.dataset.reset]={...DEF[b.dataset.reset]};save();fillTpl();render()}});
+
+const saved=store.get('people',null);
+if(saved&&saved.length){build(saved);$('#status').textContent=people.length+' clients remembered from your last visit. Load a newer export any time to update.'}
+render();
+}
+</script>
+</body>
+</html>

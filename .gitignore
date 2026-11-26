@@ -1,0 +1,3 @@
+# Ignore client data exports - they contain Medicare numbers and health info
+*.csv
+*.xlsx
