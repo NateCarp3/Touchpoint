@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Messages · TouchPoint{% endblock %}
+{% block body %}
+<h1>Messages &amp; settings</h1>
+<p class="muted">Fill-ins: {first} first name, {agent} your name, {phone} your phone, {year} the year. Use a plain hyphen (-), not a long dash, in texts: a long dash makes each text cost two to three times more.</p>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="card">
+    <div class="grid">
+      <div><label for="agent">Your name (signs every message)</label><input type="text" id="agent" name="agent" value="{{ settings.agent }}"></div>
+      <div><label for="phone">Your phone</label><input type="tel" id="phone" name="phone" value="{{ settings.phone }}"></div>
+    </div>
+    <label>Send these</label>
+    <div class="row">{% for occ, label in occasions %}<label class="chk"><input type="checkbox" name="on_{{ occ }}" {% if settings.enabled.get(occ, True) %}checked{% endif %}> {{ label }}</label>{% endfor %}</div>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" name="stop_line" {% if settings.stop_line %}checked{% endif %}> Add "Reply STOP to opt out" to texts</label>
+  </div>
+  <div class="grid">
+  {% for occ, label in occasions %}{% set t = templates[occ] %}
+    <div class="card" style="margin:0">
+      <strong>{{ label }}</strong>
+      <label for="{{ occ }}_text">Text message</label><textarea id="{{ occ }}_text" name="{{ occ }}_text">{{ t.text }}</textarea>
+      <label for="{{ occ }}_subj">Email subject</label><input type="text" id="{{ occ }}_subj" name="{{ occ }}_subj" value="{{ t.subj }}">
+      <label for="{{ occ }}_email">Email message</label><textarea id="{{ occ }}_email" name="{{ occ }}_email" style="min-height:160px">{{ t.email }}</textarea>
+      <div style="margin-top:10px"><button name="reset" value="{{ occ }}" formnovalidate>Reset to original</button></div>
+    </div>
+  {% endfor %}
+  </div>
+  <div style="margin-top:18px"><button class="fill">Save</button></div>
+</form>
+{% endblock %}

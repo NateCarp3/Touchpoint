@@ -1,0 +1,19 @@
+name: Daily TouchPoint send
+on:
+  schedule:
+    - cron: "17 14 * * *"   # 9:17 AM Eastern in winter, 10:17 AM in summer
+  workflow_dispatch:
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the app and send today's messages
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          RUN_TOKEN: ${{ secrets.RUN_TOKEN }}
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do
+            if curl -fsS --max-time 60 "$APP_URL/health"; then break; fi
+            echo "App still waking up..."; sleep 15
+          done
+          curl -fsS --max-time 180 -X POST -H "X-Run-Token: $RUN_TOKEN" "$APP_URL/run"

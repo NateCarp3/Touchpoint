@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Log in · TouchPoint{% endblock %}
+{% block body %}
+<div style="max-width:380px;margin:10vh auto 0">
+  <h1>TouchPoint</h1>
+  <p class="muted">Birthday, holiday and check-in messages for your clients.</p>
+  <form method="post" class="card">
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+    <div style="margin-top:14px"><button class="fill">Log in</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,3 +1,10 @@
-# Ignore client data exports - they contain Medicare numbers and health info
+# Client data exports contain Medicare numbers and health info - never commit them
 *.csv
 *.xlsx
+
+# Local files
+.env
+*.db
+__pycache__/
+.venv/
+venv/
