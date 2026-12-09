@@ -14,6 +14,14 @@ Also in this folder:
 - Only names, birthdays, phones and emails are stored. Medicare numbers, medications and notes are dropped on upload.
 - Clients who reply STOP stop getting texts.
 
+## Install it on a phone
+
+TouchPoint works as a phone app with no app store needed. Open the Render address in the phone's browser and log in, then:
+- **iPhone:** in Safari, tap the Share button, then **Add to Home Screen**.
+- **Android:** in Chrome, tap the ⋮ menu, then **Install app** (or **Add to Home screen**).
+
+It opens full screen with its own icon. Each client has **Call**, **Text** and **Email** buttons, and **Ready to send** lists messages due in the next couple of days. Tap **Text** to open the message in the phone's messaging app ready to send, then tap **Mark sent** so the automatic run won't send it again. Client data isn't saved on the phone: every screen loads fresh from the server.
+
 ## Setup
 
 ### 1. Free database (Neon)

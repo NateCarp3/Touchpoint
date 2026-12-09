@@ -9,7 +9,7 @@ import smtplib
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for
 from sqlalchemy import (Boolean, Column, DateTime, MetaData, String, Table, Text, create_engine,
                         delete, insert, select, update)
 
@@ -103,6 +103,10 @@ def sent_keys():
     return {r[0] for r in rows}
 
 
+def channel_keys(e):
+    return [f"{e['key']}|sms|{p}" for p in e["phones"]] + [f"{e['key']}|email|{a}" for a in e["emails"]]
+
+
 def today():
     return dt.datetime.now(TZ).date()
 
@@ -141,7 +145,7 @@ def run_sends(dry_run):
         m = touch.render_messages(e, templates, settings)
         jobs = [("sms", p) for p in e["phones"]] + [("email", a) for a in e["emails"]]
         for channel, dest in jobs:
-            k = f"{e['key']}|{channel}|{dest}"
+            k = f"{e['key']}|{channel}|{dest}"  # same format as channel_keys()
             if k in done:
                 continue
             if channel == "sms" and dest in stops:
@@ -184,7 +188,7 @@ def run_sends(dry_run):
 # ---------- security ----------
 @app.before_request
 def guard():
-    if request.endpoint in ("login", "health", "run", "twilio_inbound", "static"):
+    if request.endpoint in ("login", "health", "run", "twilio_inbound", "static", "service_worker", "offline"):
         return
     if not session.get("ok"):
         return redirect(url_for("login"))
@@ -235,6 +239,26 @@ def health():
     return "ok"
 
 
+@app.get("/sw.js")
+def service_worker():
+    resp = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript", max_age=0)
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/offline")
+def offline():
+    return render_template("offline.html")
+
+
+@app.after_request
+def no_store_pages(resp):
+    # Pages hold client names and numbers: tell the phone not to keep copies of them.
+    if resp.mimetype == "text/html" and request.endpoint not in ("offline", "login"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/run", methods=["POST"])
 def run():
     token = request.headers.get("X-Run-Token", "")
@@ -280,7 +304,18 @@ def dashboard():
         g["events"].append(e)
     with engine.connect() as c:
         log = [dict(r._mapping) for r in c.execute(select(sent_t).order_by(sent_t.c.at.desc()).limit(60))]
-    return render_template("dashboard.html", today=t, groups=groups, contacts=contacts, log=log,
+    done, templates = sent_keys(), get_templates()
+    due = []
+    for e in touch.events_between(active, t - dt.timedelta(days=1), t + dt.timedelta(days=2), settings["enabled"]):
+        keys = channel_keys(e)
+        if keys and all(k in done for k in keys):
+            continue
+        g = next((g for g in due if g["date"] == e["date"] and g["occ"] == e["occ"]), None)
+        if not g:
+            g = {"date": e["date"], "occ": e["occ"], "label": touch.OCC_LABEL[e["occ"]], "events": []}
+            due.append(g)
+        g["events"].append({**e, "msg": touch.render_messages(e, templates, settings)})
+    return render_template("dashboard.html", today=t, groups=groups, contacts=contacts, log=log, due=due,
                            stops=opted_out(), last_run=kv_get("last_run", None), settings=settings,
                            dry_run=DRY_RUN, sms_ready=SMS_READY, email_ready=EMAIL_READY,
                            using_sqlite=USING_SQLITE, preview=session.pop("preview", None))
@@ -327,6 +362,24 @@ def run_now():
     if not results:
         flash("Nothing is due today or yesterday that hasn't already gone out.")
     return redirect(url_for("dashboard"))
+
+
+@app.post("/mark-sent")
+def mark_sent():
+    """Record a message your dad sent by hand from his phone, so the daily run doesn't send it again."""
+    key, t = request.form.get("key", ""), today()
+    settings = get_settings()
+    match = [e for e in touch.events_between(all_contacts(active_only=True), t - dt.timedelta(days=7),
+                                             t + dt.timedelta(days=7), settings["enabled"]) if e["key"] == key]
+    if match:
+        e, done = match[0], sent_keys()
+        with engine.begin() as c:
+            for k in channel_keys(e):
+                if k not in done:
+                    channel, dest = k.rsplit("|", 2)[-2:]
+                    c.execute(insert(sent_t).values(k=k, at=dt.datetime.now(TZ).replace(tzinfo=None), occ=e["occ"],
+                                                    who=e["who"], channel=channel, dest=dest, status="sent by hand"))
+    return redirect(url_for("dashboard") + "#due")
 
 
 @app.route("/messages", methods=["GET", "POST"])

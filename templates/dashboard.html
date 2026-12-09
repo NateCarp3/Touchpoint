@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block body %}
+<div class="card" id="install" hidden>
+  <strong>Put TouchPoint on your home screen</strong>
+  <p class="muted" style="margin:6px 0 0" id="installHelp">iPhone: tap the Share button in Safari, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu in Chrome, then <b>Add to Home screen</b> or <b>Install app</b>.</p>
+  <div class="row" style="margin-top:10px"><button type="button" class="fill" id="installBtn" hidden>Install app</button><button type="button" id="installHide">Not now</button></div>
+</div>
+
 <h1>Dashboard</h1>
 
 <div class="card">
-  <div class="row" style="justify-content:space-between">
-    <div>
-      {% if dry_run %}<span class="warn">Preview mode:</span> nothing is sent to clients. Set <code>DRY_RUN</code> to <code>false</code> on Render when you're ready.
-      {% else %}<span class="ok">Live:</span> messages go out automatically every morning.{% endif %}
-    </div>
+  <div>
+    {% if dry_run %}<span class="warn">Preview mode:</span> nothing is sent automatically. Set <code>DRY_RUN</code> to <code>false</code> on Render when you're ready.
+    {% else %}<span class="ok">Live:</span> messages go out automatically every morning.{% endif %}
   </div>
   <p class="muted" style="margin:8px 0 0">
     Texts: {% if sms_ready %}<span class="ok">connected</span>{% else %}<span class="warn">not set up</span>{% endif %} ·
@@ -26,11 +30,37 @@
 
 {% if preview %}
 <h2>{% if preview.preview %}Today's preview{% else %}Just sent{% endif %}</h2>
-<div class="scroll"><table>
+<table class="cards-sm">
   <thead><tr><th>Status</th><th>Occasion</th><th>Who</th><th>To</th></tr></thead>
-  <tbody>{% for r in preview.rows %}<tr><td>{{ r.status }}</td><td>{{ OCC_LABEL[r.occ] }}</td><td>{{ r.who }}</td><td>{{ fmt_phone(r.dest) if r.channel == 'sms' else r.dest }}</td></tr>{% endfor %}</tbody>
-</table></div>
+  <tbody>{% for r in preview.rows %}<tr><td>{{ r.status }}</td><td>{{ OCC_LABEL[r.occ] }}</td><td><strong>{{ r.who }}</strong></td><td>{{ fmt_phone(r.dest) if r.channel == 'sms' else r.dest }}</td></tr>{% endfor %}</tbody>
+</table>
 {% endif %}
+
+<h2 id="due">Ready to send</h2>
+<p class="muted">Messages due from yesterday through the next two days.
+  {% if not dry_run and sms_ready %}These go out automatically each morning. If you send one yourself, tap <b>Mark sent</b> so it doesn't go out twice.
+  {% else %}Tap <b>Text</b> or <b>Email</b> to open the message on your phone, ready to send, then tap <b>Mark sent</b>.{% endif %}</p>
+{% if not due %}
+<p class="muted">{% if contacts %}All caught up.{% else %}Upload your client list below to get started.{% endif %}</p>
+{% endif %}
+{% for g in due %}
+<details class="card" {% if loop.first %}open{% endif %}>
+  <summary style="cursor:pointer;min-height:32px"><strong>{{ g.date|md }} · {{ g.label }}</strong> <span class="muted">({{ g.events|length }})</span></summary>
+  <div class="grid" style="margin-top:12px">
+  {% for e in g.events %}
+    <div style="background:var(--bg);border-radius:10px;padding:12px">
+      <strong>{{ e.who }}</strong>{% if e.age %} <span class="muted">· turns {{ e.age }}</span>{% endif %}
+      <p class="muted" style="margin:6px 0 10px;white-space:pre-line">{{ e.msg.text }}</p>
+      <div class="row">
+        {% for p in e.phones %}<a class="btn fill" href="sms:+1{{ p }}?&body={{ e.msg.text|urlencode }}">Text {{ fmt_phone(p) if e.phones|length > 1 else '' }}</a>{% endfor %}
+        {% for a in e.emails %}<a class="btn" href="mailto:{{ a }}?subject={{ e.msg.subj|urlencode }}&body={{ e.msg.email|urlencode }}">Email</a>{% endfor %}
+        <form method="post" action="{{ url_for('mark_sent') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ e.key }}"><button>Mark sent</button></form>
+      </div>
+    </div>
+  {% endfor %}
+  </div>
+</details>
+{% endfor %}
 
 <h2>Coming up in the next 30 days</h2>
 {% if not contacts %}
@@ -48,6 +78,34 @@
 </div>
 {% endif %}
 
+<h2 id="clients">Clients ({{ contacts|length }})</h2>
+{% if contacts %}
+<label for="search">Find a client</label>
+<input type="text" id="search" placeholder="Type a name" autocomplete="off">
+{% endif %}
+<table class="cards-sm" style="margin-top:8px">
+  <thead><tr><th>Name</th><th>Birthday</th><th>Phone</th><th>Email</th><th></th></tr></thead>
+  <tbody>{% for c in contacts %}<tr data-name="{{ (c.first ~ ' ' ~ c.last)|lower }}">
+    <td><strong>{{ c.first }} {{ c.last }}</strong>{% if c.paused %} <span class="warn">(paused)</span>{% endif %}</td>
+    <td><span class="lbl">Birthday </span>{{ c.dob }}</td>
+    <td>{{ fmt_phone(c.phone) if c.phone else '' }}{% if c.phone in stops %} <span class="warn">(replied STOP)</span>{% endif %}</td>
+    <td style="overflow-wrap:anywhere">{{ c.email or '' }}</td>
+    <td><div class="row" style="gap:8px;margin-top:4px">
+      {% if c.phone %}<a class="btn" href="tel:+1{{ c.phone }}">Call</a><a class="btn" href="sms:+1{{ c.phone }}">Text</a>{% endif %}
+      {% if c.email %}<a class="btn" href="mailto:{{ c.email }}">Email</a>{% endif %}
+      <form method="post" action="{{ url_for('toggle_pause', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Resume' if c.paused else 'Pause' }}</button></form>
+    </div></td>
+  </tr>{% endfor %}</tbody>
+</table>
+
+<h2>Recently sent</h2>
+{% if log %}
+<table class="cards-sm">
+  <thead><tr><th>When</th><th>Occasion</th><th>Who</th><th>To</th></tr></thead>
+  <tbody>{% for r in log %}<tr><td>{{ r.at|when }}{% if r.status == 'sent by hand' %} · by hand{% endif %}</td><td>{{ OCC_LABEL[r.occ] }}</td><td><strong>{{ r.who }}</strong></td><td>{{ fmt_phone(r.dest) if r.channel == 'sms' else r.dest }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p class="muted">Nothing sent yet.</p>{% endif %}
+
 <h2>Update client list</h2>
 <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -56,24 +114,29 @@
   <p class="muted" style="margin:8px 0 0">Replaces the current list. Only names, birthdays, phones and emails are saved. Paused clients stay paused.</p>
 </form>
 
-<h2>Recently sent</h2>
-{% if log %}
-<div class="scroll"><table>
-  <thead><tr><th>When</th><th>Occasion</th><th>Who</th><th>To</th></tr></thead>
-  <tbody>{% for r in log %}<tr><td>{{ r.at|when }}</td><td>{{ OCC_LABEL[r.occ] }}</td><td>{{ r.who }}</td><td>{{ fmt_phone(r.dest) if r.channel == 'sms' else r.dest }}</td></tr>{% endfor %}</tbody>
-</table></div>
-{% else %}<p class="muted">Nothing sent yet.</p>{% endif %}
-
-<h2 id="clients">Clients ({{ contacts|length }})</h2>
-<p class="muted">Pause anyone who shouldn't get messages for now.</p>
-<div class="scroll"><table>
-  <thead><tr><th>Name</th><th>Birthday</th><th>Phone</th><th>Email</th><th></th></tr></thead>
-  <tbody>{% for c in contacts %}<tr>
-    <td>{{ c.first }} {{ c.last }}{% if c.paused %} <span class="warn">(paused)</span>{% endif %}</td>
-    <td>{{ c.dob }}</td>
-    <td>{{ fmt_phone(c.phone) if c.phone else '-' }}{% if c.phone in stops %} <span class="warn">(replied STOP)</span>{% endif %}</td>
-    <td>{{ c.email or '-' }}</td>
-    <td><form method="post" action="{{ url_for('toggle_pause', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Resume' if c.paused else 'Pause' }}</button></form></td>
-  </tr>{% endfor %}</tbody>
-</table></div>
+<script>
+{
+  const s = document.getElementById("search");
+  if (s) s.addEventListener("input", () => {
+    const q = s.value.trim().toLowerCase();
+    document.querySelectorAll("tr[data-name]").forEach((r) => { r.hidden = q && !r.dataset.name.includes(q); });
+  });
+  const box = document.getElementById("install");
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  let hidden = false; try { hidden = localStorage.getItem("tpInstallHidden") === "1"; } catch (e) {}
+  const phone = matchMedia("(max-width: 900px)").matches;
+  let promptEvent = null;
+  if (!standalone && !hidden && phone) box.hidden = false;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault(); promptEvent = e;
+    if (!standalone && !hidden) { box.hidden = false; document.getElementById("installBtn").hidden = false; }
+  });
+  document.getElementById("installBtn").addEventListener("click", async () => {
+    if (!promptEvent) return; promptEvent.prompt(); await promptEvent.userChoice; promptEvent = null; box.hidden = true;
+  });
+  document.getElementById("installHide").addEventListener("click", () => {
+    box.hidden = true; try { localStorage.setItem("tpInstallHidden", "1"); } catch (e) {}
+  });
+}
+</script>
 {% endblock %}
