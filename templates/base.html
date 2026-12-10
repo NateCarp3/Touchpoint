@@ -56,6 +56,35 @@ th{font-size:13px;color:var(--mut)}
   .lbl{display:inline}
 }
 </style>
+<script>
+{
+  // Runs early so every page's Install buttons can use the browser's install offer.
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  }
+  const nav = () => document.getElementById("navInstall");
+  window.tpInstall = { prompt: null, listeners: [] };
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    window.tpInstall.prompt = e;
+    if (nav()) nav().hidden = false;
+    window.tpInstall.listeners.forEach((f) => f());
+  });
+  window.tpInstall.run = async () => {
+    const p = window.tpInstall.prompt;
+    if (!p) return false;
+    p.prompt(); await p.userChoice;
+    window.tpInstall.prompt = null;
+    if (nav()) nav().hidden = true;
+    return true;
+  };
+  window.addEventListener("appinstalled", () => { if (nav()) nav().hidden = true; });
+  document.addEventListener("DOMContentLoaded", () => {
+    if (nav()) nav().addEventListener("click", () => window.tpInstall.run());
+    if (window.tpInstall.prompt && nav()) nav().hidden = false;
+  });
+}
+</script>
 </head>
 <body>
 {% if session.ok %}
@@ -64,6 +93,7 @@ th{font-size:13px;color:var(--mut)}
   <nav>
     <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
     <a href="{{ url_for('messages') }}" {% if request.endpoint == 'messages' %}aria-current="page"{% endif %}>Messages</a>
+    <button type="button" id="navInstall" hidden>Install app</button>
     <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Log out</button></form>
   </nav>
 </header>
@@ -72,10 +102,6 @@ th{font-size:13px;color:var(--mut)}
 {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
 {% block body %}{% endblock %}
 </main>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
-}
-</script>
+
 </body>
 </html>

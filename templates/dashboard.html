@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block body %}
 <div class="card" id="install" hidden>
-  <strong>Put TouchPoint on your home screen</strong>
-  <p class="muted" style="margin:6px 0 0" id="installHelp">iPhone: tap the Share button in Safari, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu in Chrome, then <b>Add to Home screen</b> or <b>Install app</b>.</p>
+  <strong id="installTitle">Put TouchPoint on your home screen</strong>
+  <p class="muted" style="margin:6px 0 0" id="installPhone">iPhone: tap the Share button in Safari, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu in Chrome, then <b>Add to Home screen</b> or <b>Install app</b>.</p>
+  <p class="muted" style="margin:6px 0 0" id="installDesk" hidden>Get TouchPoint in its own window, with an icon in the Start menu and taskbar (or the Dock on a Mac). In <b>Chrome</b> or <b>Microsoft Edge</b>, click <b>Install app</b> below, or the install icon at the right end of the address bar. On a Mac in Safari, choose <b>File</b>, then <b>Add to Dock</b>.</p>
   <div class="row" style="margin-top:10px"><button type="button" class="fill" id="installBtn" hidden>Install app</button><button type="button" id="installHide">Not now</button></div>
 </div>
 
@@ -125,16 +126,19 @@
   const box = document.getElementById("install");
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   let hidden = false; try { hidden = localStorage.getItem("tpInstallHidden") === "1"; } catch (e) {}
-  const phone = matchMedia("(max-width: 900px)").matches;
-  let promptEvent = null;
-  if (!standalone && !hidden && phone) box.hidden = false;
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault(); promptEvent = e;
-    if (!standalone && !hidden) { box.hidden = false; document.getElementById("installBtn").hidden = false; }
-  });
+  const phone = matchMedia("(pointer: coarse)").matches && matchMedia("(max-width: 1024px)").matches;
+  if (!phone) {
+    document.getElementById("installTitle").textContent = "Install TouchPoint on this computer";
+    document.getElementById("installPhone").hidden = true;
+    document.getElementById("installDesk").hidden = false;
+  }
+  if (!standalone && !hidden) box.hidden = false;
+  const offer = () => { if (!standalone && !hidden) { box.hidden = false; document.getElementById("installBtn").hidden = false; } };
+  if (window.tpInstall.prompt) offer(); else window.tpInstall.listeners.push(offer);
   document.getElementById("installBtn").addEventListener("click", async () => {
-    if (!promptEvent) return; promptEvent.prompt(); await promptEvent.userChoice; promptEvent = null; box.hidden = true;
+    if (await window.tpInstall.run()) box.hidden = true;
   });
+  window.addEventListener("appinstalled", () => { box.hidden = true; });
   document.getElementById("installHide").addEventListener("click", () => {
     box.hidden = true; try { localStorage.setItem("tpInstallHidden", "1"); } catch (e) {}
   });

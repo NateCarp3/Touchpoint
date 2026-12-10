@@ -22,6 +22,10 @@ TouchPoint works as a phone app with no app store needed. Open the Render addres
 
 It opens full screen with its own icon. Each client has **Call**, **Text** and **Email** buttons, and **Ready to send** lists messages due in the next couple of days. Tap **Text** to open the message in the phone's messaging app ready to send, then tap **Mark sent** so the automatic run won't send it again. Client data isn't saved on the phone: every screen loads fresh from the server.
 
+## Install it on a computer
+
+On Windows or Mac, open the Render address in **Chrome** or **Microsoft Edge**, log in, and click **Install app** (on the dashboard, in the top bar, or the install icon at the right end of the address bar). On a Mac in Safari, choose **File > Add to Dock**. TouchPoint then opens in its own window from the Start menu, taskbar or Dock, and updates itself whenever a new version is pushed. To remove it, open the app's ⋯ menu and choose **Uninstall**.
+
 ## Setup
 
 ### 1. Free database (Neon)
