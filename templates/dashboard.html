@@ -25,6 +25,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button name="mode" value="preview">Preview today's messages</button>
     {% if not dry_run %}<button name="mode" value="send" class="fill">Send today's messages now</button>{% endif %}
+    {% if email_ready %}<button formaction="{{ url_for('test_email') }}">Send me a test email</button>{% endif %}
   </form>
 </div>
 

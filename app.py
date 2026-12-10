@@ -364,6 +364,25 @@ def run_now():
     return redirect(url_for("dashboard"))
 
 
+@app.post("/test-email")
+def test_email():
+    """Send one email to the agent's own address to prove the Gmail settings work."""
+    to = SUMMARY_TO or SMTP_USER
+    if not EMAIL_READY or not to:
+        flash("Email isn't set up yet: add SMTP_USER and SMTP_PASSWORD on Render.")
+    else:
+        try:
+            send_email(to, "TouchPoint test email",
+                       "This is a test from TouchPoint. If you're reading it, email sending works.")
+            flash(f"Test email sent to {to}. Check that inbox (and the spam folder).")
+        except smtplib.SMTPAuthenticationError:
+            flash("Gmail rejected the login. Check that SMTP_USER is the full Gmail address and SMTP_PASSWORD "
+                  "is the 16-character app password with no spaces.")
+        except Exception as ex:
+            flash("The test email failed: " + str(ex)[:200])
+    return redirect(url_for("dashboard"))
+
+
 @app.post("/mark-sent")
 def mark_sent():
     """Record a message your dad sent by hand from his phone, so the daily run doesn't send it again."""

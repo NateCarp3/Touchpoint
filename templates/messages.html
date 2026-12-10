@@ -13,6 +13,7 @@
     <label>Send these</label>
     <div class="row">{% for occ, label in occasions %}<label class="chk"><input type="checkbox" name="on_{{ occ }}" {% if settings.enabled.get(occ, True) %}checked{% endif %}> {{ label }}</label>{% endfor %}</div>
     <label class="chk" style="margin-top:6px"><input type="checkbox" name="stop_line" {% if settings.stop_line %}checked{% endif %}> Add "Reply STOP to opt out" to texts</label>
+    <div style="margin-top:12px"><button class="fill">Save</button></div>
   </div>
   <div class="grid">
   {% for occ, label in occasions %}{% set t = templates[occ] %}
@@ -21,10 +22,14 @@
       <label for="{{ occ }}_text">Text message</label><textarea id="{{ occ }}_text" name="{{ occ }}_text">{{ t.text }}</textarea>
       <label for="{{ occ }}_subj">Email subject</label><input type="text" id="{{ occ }}_subj" name="{{ occ }}_subj" value="{{ t.subj }}">
       <label for="{{ occ }}_email">Email message</label><textarea id="{{ occ }}_email" name="{{ occ }}_email" style="min-height:160px">{{ t.email }}</textarea>
-      <div style="margin-top:10px"><button name="reset" value="{{ occ }}" formnovalidate>Reset to original</button></div>
+      <div style="margin-top:10px"><button form="reset_{{ occ }}">Reset to original</button></div>
     </div>
   {% endfor %}
   </div>
   <div style="margin-top:18px"><button class="fill">Save</button></div>
 </form>
+{# Reset buttons use their own forms, so pressing Enter in a field always saves instead of resetting. #}
+{% for occ, label in occasions %}
+<form method="post" id="reset_{{ occ }}" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="reset" value="{{ occ }}"></form>
+{% endfor %}
 {% endblock %}
