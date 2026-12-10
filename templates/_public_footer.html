@@ -1,0 +1,4 @@
+<footer style="margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)">
+  {{ b.name }}{% if b.phone %} · {{ b.phone }}{% endif %}{% if b.email %} · {{ b.email }}{% endif %}<br>
+  <a href="{{ url_for('privacy') }}">Privacy Policy</a> · <a href="{{ url_for('sms_terms') }}">Text Message Terms</a> · <a href="{{ url_for('text_signup') }}">Sign up for texts</a>
+</footer>

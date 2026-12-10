@@ -14,6 +14,7 @@ from sqlalchemy import (Boolean, Column, DateTime, MetaData, String, Table, Text
                         delete, insert, select, update)
 
 import touch
+from markupsafe import escape
 
 TZ = ZoneInfo(os.environ.get("APP_TIMEZONE", "America/New_York"))
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
@@ -36,6 +37,9 @@ SMS_READY = bool(TWILIO_SID and TWILIO_TOKEN and (TWILIO_FROM or TWILIO_MSG_SERV
 EMAIL_READY = bool(SMTP_USER and SMTP_PASSWORD)
 
 app = Flask(__name__)
+# Render sits in front of the app; trust its https header so links and Twilio signatures use https.
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.secret_key = os.environ.get("SECRET_KEY") or hashlib.sha256(("touchpoint|" + APP_PASSWORD).encode()).hexdigest()
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=os.environ.get("RENDER") is not None,
@@ -61,7 +65,14 @@ sent_t = Table("sent", md,
                Column("k", String(400), primary_key=True), Column("at", DateTime), Column("occ", String(20)),
                Column("who", String(300)), Column("channel", String(10)), Column("dest", String(200)),
                Column("status", String(300)))
+# Who has agreed to get texts, how, and when (carriers can ask for this record).
+consent_t = Table("sms_consent", md,
+                  Column("phone", String(10), primary_key=True), Column("name", String(200)),
+                  Column("method", String(60)), Column("at", DateTime))
 md.create_all(engine)
+
+BUSINESS_NAME = os.environ.get("BUSINESS_NAME", "")
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", SMTP_USER)
 
 
 def kv_get(k, default):
@@ -107,6 +118,29 @@ def channel_keys(e):
     return [f"{e['key']}|sms|{p}" for p in e["phones"]] + [f"{e['key']}|email|{a}" for a in e["emails"]]
 
 
+def consents():
+    with engine.connect() as c:
+        return {r.phone: dict(r._mapping) for r in c.execute(select(consent_t))}
+
+
+def add_consent(phone, name, method):
+    with engine.begin() as c:
+        c.execute(delete(consent_t).where(consent_t.c.phone == phone))
+        c.execute(insert(consent_t).values(phone=phone, name=name[:200], method=method,
+                                           at=dt.datetime.now(TZ).replace(tzinfo=None)))
+
+
+def remove_consent(phone):
+    with engine.begin() as c:
+        c.execute(delete(consent_t).where(consent_t.c.phone == phone))
+
+
+def business():
+    s = get_settings()
+    return {"name": BUSINESS_NAME or s.get("agent") or "TouchPoint", "agent": s.get("agent", ""),
+            "phone": s.get("phone", ""), "email": CONTACT_EMAIL}
+
+
 def today():
     return dt.datetime.now(TZ).date()
 
@@ -139,7 +173,7 @@ def run_sends(dry_run):
     t = today()
     settings, templates = get_settings(), get_templates()
     events = touch.events_between(all_contacts(active_only=True), t - dt.timedelta(days=1), t, settings["enabled"])
-    done, stops = sent_keys(), opted_out()
+    done, stops, ok_to_text = sent_keys(), opted_out(), consents()
     results = []
     for e in events:
         m = touch.render_messages(e, templates, settings)
@@ -150,6 +184,8 @@ def run_sends(dry_run):
                 continue
             if channel == "sms" and dest in stops:
                 status = "skipped: opted out of texts"
+            elif channel == "sms" and dest not in ok_to_text:
+                status = "skipped: hasn't agreed to texts"
             elif channel == "sms" and not SMS_READY:
                 status = "skipped: texting not set up"
             elif channel == "email" and not EMAIL_READY:
@@ -188,7 +224,8 @@ def run_sends(dry_run):
 # ---------- security ----------
 @app.before_request
 def guard():
-    if request.endpoint in ("login", "health", "run", "twilio_inbound", "static", "service_worker", "offline"):
+    if request.endpoint in ("login", "health", "run", "twilio_inbound", "static", "service_worker", "offline",
+                            "privacy", "sms_terms", "text_signup"):
         return
     if not session.get("ok"):
         return redirect(url_for("login"))
@@ -277,13 +314,84 @@ def twilio_inbound():
         abort(403)
     phone = touch.digits(request.form.get("From", ""))
     word = request.form.get("Body", "").strip().upper()
-    stops = opted_out()
+    stops, reply = opted_out(), ""
+    b = business()
     if word in {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPTOUT"}:
         stops.add(phone)
-    elif word in {"START", "UNSTOP", "YES"}:
+        remove_consent(phone)  # Twilio sends the standard opt-out confirmation itself
+    elif word in {"START", "UNSTOP"}:
         stops.discard(phone)
+        add_consent(phone, "", "replied START")
+    elif word in {"HELP", "INFO"}:
+        reply = (f"{b['name']}: birthday, holiday and check-in texts from your Medicare agent. "
+                 f"Help: {b['phone'] or b['email']}. Msg & data rates may apply. Reply STOP to opt out.")
     kv_set("sms_optout", sorted(stops))
-    return '<?xml version="1.0" encoding="UTF-8"?><Response></Response>', 200, {"Content-Type": "text/xml"}
+    body = f"<Message>{escape(reply)}</Message>" if reply else ""
+    return f'<?xml version="1.0" encoding="UTF-8"?><Response>{body}</Response>', 200, {"Content-Type": "text/xml"}
+
+
+# ---------- public pages (Twilio and the carriers review these) ----------
+CONSENT_TEXT = ("Yes, I agree to receive recurring text messages from {name} with birthday wishes, holiday "
+                "greetings and check-ins about my Medicare coverage, about 8 messages a year. Message and data "
+                "rates may apply. Reply HELP for help and STOP to opt out at any time. Consent is not a condition "
+                "of any purchase.")
+
+
+@app.get("/privacy")
+def privacy():
+    return render_template("privacy.html", b=business(), updated="December 10, 2026")
+
+
+@app.get("/sms-terms")
+def sms_terms():
+    return render_template("sms_terms.html", b=business(), updated="December 10, 2026")
+
+
+@app.route("/text-signup", methods=["GET", "POST"])
+def text_signup():
+    b = business()
+    consent = CONSENT_TEXT.format(name=b["name"])
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    if request.method == "POST":
+        if not hmac.compare_digest(request.form.get("csrf", ""), session.get("csrf", "")) or request.form.get("website"):
+            abort(400)
+        name = request.form.get("name", "").strip()
+        phone = touch.digits(request.form.get("phone", ""))
+        if not name or not phone:
+            return render_template("text_signup.html", b=b, consent=consent, error="Please enter your name and a 10-digit mobile number.",
+                                   form=request.form), 400
+        if not request.form.get("agree"):
+            return render_template("text_signup.html", b=b, consent=consent, error="Please check the box to agree to receive texts.",
+                                   form=request.form), 400
+        add_consent(phone, name, "web sign-up form")
+        stops = opted_out()
+        stops.discard(phone)
+        kv_set("sms_optout", sorted(stops))
+        if SMS_READY and not DRY_RUN:
+            try:
+                send_sms(phone, f"{b['name']}: You're signed up for birthday, holiday and check-in texts. "
+                                "About 8 msgs/yr. Msg & data rates may apply. Reply HELP for help, STOP to opt out.")
+            except Exception:
+                pass
+        return render_template("text_signup.html", b=b, consent=consent, done=True)
+    return render_template("text_signup.html", b=b, consent=consent, form={})
+
+
+@app.post("/contacts/<cid>/consent")
+def toggle_consent(cid):
+    """The agent records that a client agreed to texts in person or by phone, or removes it."""
+    with engine.connect() as c:
+        row = c.execute(select(contacts_t).where(contacts_t.c.id == cid)).first()
+    if row and row.phone:
+        if row.phone in consents():
+            remove_consent(row.phone)
+        else:
+            add_consent(row.phone, f"{row.first} {row.last}", "verbal, recorded by agent")
+            stops = opted_out()
+            stops.discard(row.phone)
+            kv_set("sms_optout", sorted(stops))
+    return redirect(url_for("dashboard") + "#clients")
 
 
 # ---------- pages ----------
@@ -316,7 +424,7 @@ def dashboard():
             due.append(g)
         g["events"].append({**e, "msg": touch.render_messages(e, templates, settings)})
     return render_template("dashboard.html", today=t, groups=groups, contacts=contacts, log=log, due=due,
-                           stops=opted_out(), last_run=kv_get("last_run", None), settings=settings,
+                           stops=opted_out(), ok_to_text=consents(), last_run=kv_get("last_run", None), settings=settings,
                            dry_run=DRY_RUN, sms_ready=SMS_READY, email_ready=EMAIL_READY,
                            using_sqlite=USING_SQLITE, preview=session.pop("preview", None))
 

@@ -81,6 +81,9 @@
 {% endif %}
 
 <h2 id="clients">Clients ({{ contacts|length }})</h2>
+{% set agreed = contacts|selectattr('phone')|selectattr('phone', 'in', ok_to_text)|list|length %}
+<p class="muted">{{ agreed }} of {{ contacts|selectattr('phone')|list|length }} clients with a phone have agreed to get texts. Automatic texts only go to them; everyone else still gets emails.
+  To sign clients up, send them <a href="{{ url_for('text_signup', _external=True) }}">{{ url_for('text_signup', _external=True) }}</a>, or tap <b>Agreed to texts</b> when a client tells you in person or on the phone that texts are OK.</p>
 {% if contacts %}
 <label for="search">Find a client</label>
 <input type="text" id="search" placeholder="Type a name" autocomplete="off">
@@ -90,11 +93,12 @@
   <tbody>{% for c in contacts %}<tr data-name="{{ (c.first ~ ' ' ~ c.last)|lower }}">
     <td><strong>{{ c.first }} {{ c.last }}</strong>{% if c.paused %} <span class="warn">(paused)</span>{% endif %}</td>
     <td><span class="lbl">Birthday </span>{{ c.dob }}</td>
-    <td>{{ fmt_phone(c.phone) if c.phone else '' }}{% if c.phone in stops %} <span class="warn">(replied STOP)</span>{% endif %}</td>
+    <td>{{ fmt_phone(c.phone) if c.phone else '' }}{% if c.phone in stops %} <span class="warn">(replied STOP)</span>{% elif c.phone in ok_to_text %} <span class="ok">· texts OK</span>{% elif c.phone %} <span class="muted">· no text consent yet</span>{% endif %}</td>
     <td style="overflow-wrap:anywhere">{{ c.email or '' }}</td>
     <td><div class="row" style="gap:8px;margin-top:4px">
       {% if c.phone %}<a class="btn" href="tel:+1{{ c.phone }}">Call</a><a class="btn" href="sms:+1{{ c.phone }}">Text</a>{% endif %}
       {% if c.email %}<a class="btn" href="mailto:{{ c.email }}">Email</a>{% endif %}
+      {% if c.phone %}<form method="post" action="{{ url_for('toggle_consent', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button title="{{ 'Remove text consent' if c.phone in ok_to_text else 'Record that this client agreed to texts' }}">{{ 'Remove text consent' if c.phone in ok_to_text else 'Agreed to texts' }}</button></form>{% endif %}
       <form method="post" action="{{ url_for('toggle_pause', cid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Resume' if c.paused else 'Pause' }}</button></form>
     </div></td>
   </tr>{% endfor %}</tbody>

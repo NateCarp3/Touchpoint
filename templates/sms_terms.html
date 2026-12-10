@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Text Message Terms · {{ b.name }}{% endblock %}
+{% block body %}
+<article style="max-width:720px">
+<h1>Text Message Terms</h1>
+<p class="muted">{{ b.name }} · Last updated {{ updated }}</p>
+
+<h2>The program</h2>
+<p>When you agree to receive texts from {{ b.name }}, you'll get birthday wishes, holiday greetings (Thanksgiving, the holiday season and New Year) and occasional check-ins about your Medicare coverage from your insurance agent.</p>
+
+<h2>How you sign up</h2>
+<p>You can agree to texts on our <a href="{{ url_for('text_signup') }}">sign-up page</a>, or by telling your agent in person or by phone that it's OK to text you. Consent is not a condition of any purchase.</p>
+
+<h2>How often</h2>
+<p>Message frequency varies, about 8 messages a year.</p>
+
+<h2>Cost</h2>
+<p>Message and data rates may apply. Ask your mobile carrier about your plan.</p>
+
+<h2>Stopping texts</h2>
+<p>Reply <b>STOP</b> at any time to stop receiving texts. You'll get one message confirming you've been unsubscribed, and no more after that. To sign up again, reply <b>START</b>.</p>
+
+<h2>Help</h2>
+<p>Reply <b>HELP</b> for help, or contact us{% if b.phone %} at {{ b.phone }}{% endif %}{% if b.email %}{% if b.phone %} or{% endif %} {{ b.email }}{% endif %}.</p>
+
+<h2>Carriers</h2>
+<p>Mobile carriers are not liable for delayed or undelivered messages.</p>
+
+<h2>Privacy</h2>
+<p>We never sell or share your mobile number or text consent with third parties for marketing. See our <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
+{% include "_public_footer.html" %}
+</article>
+{% endblock %}

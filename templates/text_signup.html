@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Sign up for texts · {{ b.name }}{% endblock %}
+{% block body %}
+<article style="max-width:560px">
+<h1>Get texts from {{ b.name }}</h1>
+<p class="muted">Birthday wishes, holiday greetings and check-ins about your Medicare coverage from your insurance agent{% if b.agent and b.agent != b.name %}, {{ b.agent }}{% endif %}. About 8 messages a year.</p>
+{% if done %}
+<div class="card"><strong>You're signed up.</strong> Thank you! Reply STOP to any text if you ever want them to stop.</div>
+{% else %}
+{% if error %}<div class="flash warn" role="alert">{{ error }}</div>{% endif %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+  <label for="name">Your name</label>
+  <input type="text" id="name" name="name" autocomplete="name" required value="{{ form.get('name', '') }}">
+  <label for="phone">Mobile number</label>
+  <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel" required value="{{ form.get('phone', '') }}">
+  <label class="chk" style="align-items:flex-start;margin-top:14px;font-weight:400">
+    <input type="checkbox" name="agree" value="yes" style="margin-top:3px;flex:none">
+    <span>{{ consent }} See our <a href="{{ url_for('sms_terms') }}">Text Message Terms</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</span>
+  </label>
+  <div style="margin-top:14px"><button class="fill">Sign me up</button></div>
+</form>
+{% endif %}
+{% include "_public_footer.html" %}
+</article>
+{% endblock %}

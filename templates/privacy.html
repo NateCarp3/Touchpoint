@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy · {{ b.name }}{% endblock %}
+{% block body %}
+<article style="max-width:720px">
+<h1>Privacy Policy</h1>
+<p class="muted">{{ b.name }}{% if b.agent and b.agent != b.name %} ({{ b.agent }}, licensed insurance agent){% endif %} · Last updated {{ updated }}</p>
+
+<h2>Who we are</h2>
+<p>{{ b.name }} is an independent licensed insurance agent who helps people with Medicare coverage. This policy explains how we handle the contact information used to send our clients birthday wishes, holiday greetings and check-in messages by text and email.</p>
+
+<h2>Information we collect</h2>
+<p>For these messages we keep only your name, birthday, mobile phone number and email address. We get them from you, either when you become a client or when you sign up for texts on our <a href="{{ url_for('text_signup') }}">sign-up page</a>. This messaging system does not store Medicare numbers, medical information or medication lists.</p>
+
+<h2>How we use it</h2>
+<p>We use your information to send birthday wishes, holiday greetings and occasional check-ins about your Medicare coverage, and to answer you when you reply. We do not use it for anything else.</p>
+
+<h2>Text messages</h2>
+<p><strong>We do not sell, rent or share your mobile phone number, your text message opt-in, or your consent to receive texts with any third party or affiliate for marketing or promotional purposes.</strong> Text messaging opt-in data and consent are excluded from any sharing described in this policy and are never shared with third parties.</p>
+<p>We send about 8 texts a year. Message and data rates may apply. Reply <b>HELP</b> for help or <b>STOP</b> to stop receiving texts at any time. See our <a href="{{ url_for('sms_terms') }}">Text Message Terms</a> for details.</p>
+
+<h2>Service providers</h2>
+<p>We use a small number of service providers only to operate this messaging service: a text message delivery provider, an email provider, and secure hosting for our records. They may process your information only to deliver our messages and may not use it for their own purposes.</p>
+
+<h2>How we protect it</h2>
+<p>Your information is stored in a password-protected system, sent over encrypted connections, and seen only by us. We keep it while you are a client or until you ask us to remove it.</p>
+
+<h2>Your choices</h2>
+<p>You can stop texts at any time by replying STOP, and ask us to update or delete your information by contacting us below.</p>
+
+<h2>Changes</h2>
+<p>If we change this policy, we will post the new version on this page with a new date.</p>
+
+<h2>Contact us</h2>
+<p>{{ b.name }}{% if b.phone %}<br>Phone: {{ b.phone }}{% endif %}{% if b.email %}<br>Email: {{ b.email }}{% endif %}</p>
+{% include "_public_footer.html" %}
+</article>
+{% endblock %}
